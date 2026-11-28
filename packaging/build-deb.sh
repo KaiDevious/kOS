@@ -8,8 +8,9 @@
 #
 # It refreshes the scripts/branding that live in the repo, then rebuilds. The
 # package's images come from the current committed .deb, used as a template.
-set -e
-cd "$(dirname "$0")"
+set -Eeuo pipefail
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
 REPO=".."
 VERSION="1.4.1"
 # build codename (K-creature series): Kestrel -> Kodiak -> Kraken -> Kinkajou -> Kakapo -> Kudu ...
@@ -20,8 +21,10 @@ SENDER_API="https://api.github.com/repos/KaiDevious/kos-motd-notif-sender/conten
 SITE="https://kaidevious.github.io/kOS/"
 
 # use the newest existing kos-desktop_*.deb as the asset template (images, DEBIAN/)
-TEMPLATE="$(ls -1 kos-desktop_*.deb 2>/dev/null | sort -V | tail -1)"
-[ -n "$TEMPLATE" ] || { echo "need an existing kos-desktop_*.deb as the asset template"; exit 1; }
+shopt -s nullglob
+deb_files=(kos-desktop_*.deb)
+[ "${#deb_files[@]}" -gt 0 ] || { echo "ERROR: need an existing kos-desktop_*.deb as the asset template." >&2; exit 1; }
+TEMPLATE="$(printf '%s\\n' "${deb_files[@]}" | sort -V | tail -n 1)"
 
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
