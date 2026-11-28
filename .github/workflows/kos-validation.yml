@@ -28,13 +28,14 @@ jobs:
       - name: Check shell syntax
         run: |
           bash -n scripts/kos-setup.sh
+          bash -n scripts/kos-eggs-branding.sh
           bash -n scripts/kos
           bash -n docs/apt/install.sh
           bash -n packaging/build-deb.sh
           bash -n packaging/build-apt-repo.sh
       - name: Run ShellCheck on installer scripts
         run: |
-          shellcheck -x -S warning scripts/kos-setup.sh scripts/kos docs/apt/install.sh packaging/build-deb.sh packaging/build-apt-repo.sh
+          shellcheck -x -S warning scripts/kos-setup.sh scripts/kos-eggs-branding.sh scripts/kos docs/apt/install.sh packaging/build-deb.sh packaging/build-apt-repo.sh
       - name: Inspect published package
         run: |
           test -s packaging/kos-desktop_1.4.1.deb
