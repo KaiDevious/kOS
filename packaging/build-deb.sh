@@ -24,7 +24,7 @@ SITE="https://kaidevious.github.io/kOS/"
 shopt -s nullglob
 deb_files=(kos-desktop_*.deb)
 [ "${#deb_files[@]}" -gt 0 ] || { echo "ERROR: need an existing kos-desktop_*.deb as the asset template." >&2; exit 1; }
-TEMPLATE="$(printf '%s\\n' "${deb_files[@]}" | sort -V | tail -n 1)"
+TEMPLATE="$(printf '%s\n' "${deb_files[@]}" | sort -V | tail -n 1)"
 
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
