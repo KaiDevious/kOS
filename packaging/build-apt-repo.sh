@@ -29,7 +29,7 @@ fi
 shopt -s nullglob
 deb_files=(kos-desktop_*.deb)
 [ "${#deb_files[@]}" -gt 0 ] || { echo "ERROR: no kos-desktop_*.deb found; run build-deb.sh first." >&2; exit 1; }
-LATEST_SOURCE="$(printf '%s\\n' "${deb_files[@]}" | sort -V | tail -n 1)"
+LATEST_SOURCE="$(printf '%s\n' "${deb_files[@]}" | sort -V | tail -n 1)"
 mkdir -p "$APT"
 rm -f "$APT"/kos-desktop_*.deb
 cp -f -- "$LATEST_SOURCE" "$APT/"
