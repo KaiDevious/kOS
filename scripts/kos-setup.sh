@@ -20,7 +20,6 @@ PASSWD_ENTRY="$(getent passwd "$U" || true)"
 [ -n "$PASSWD_ENTRY" ] || { echo "Cannot resolve target user '$U'." >&2; exit 1; }
 UH="$(printf '%s\n' "$PASSWD_ENTRY" | cut -d: -f6)"
 [ -n "$UH" ] && [ -d "$UH" ] || { echo "No valid home directory for '$U'." >&2; exit 1; }
-REPO="https://raw.githubusercontent.com/KaiDevious/kos-motd-notif-sender/refs/heads/main"
 say(){ echo; echo "==> $*"; }
 
 if [ "$(id -u)" -ne 0 ]; then echo "Run with sudo: sudo bash kos-setup.sh"; exit 1; fi
