@@ -27,7 +27,7 @@ case "$cmd" in
     if command -v kos-theme >/dev/null 2>&1; then
       if [ -n "${1:-}" ]; then
         mkdir -p "$(dirname "$STATE")"
-        printf '%s\\n' "$1" > "$STATE" 2>/dev/null || true
+        printf '%s\n' "$1" > "$STATE" 2>/dev/null || true
       fi
       exec kos-theme "$@"
     else echo "kos: themes not installed yet — run 'sudo kos setup' first"; exit 1; fi ;;
