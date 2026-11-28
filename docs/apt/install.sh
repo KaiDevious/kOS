@@ -30,7 +30,7 @@ echo ":: Adding the kOS repository..."
 install -d -m 0755 "$(dirname "$LIST")"
 LIST_TMP="$(mktemp "${LIST}.XXXXXX")"
 trap 'rm -f "$LIST_TMP"' EXIT
-printf 'deb [signed-by=%s] %s ./\\n' "$KEYRING" "$REPO" > "$LIST_TMP"
+printf 'deb [signed-by=%s] %s ./\n' "$KEYRING" "$REPO" > "$LIST_TMP"
 chmod 0644 "$LIST_TMP"
 mv -f -- "$LIST_TMP" "$LIST"
 trap - EXIT
