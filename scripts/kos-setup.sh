@@ -221,7 +221,7 @@ PROMPT='%F{cyan}%n@%m%f:%F{blue}%~%f$ '
 ZRC
 # Preserve an existing user's shell config and login shell.
 if [ ! -e "$UH/.zshrc" ]; then
-  cp /etc/skel/.zshrc "$UH/.zshrc" 2>/dev/null && chown "$U:$U" "$UH/.zshrc"
+  cp /etc/skel/.zshrc "$UH/.zshrc" 2>/dev/null && chown "$U":"$(id -gn "$U" 2>/dev/null || echo "$U")" "$UH/.zshrc"
 else
   echo "   Preserving existing $UH/.zshrc."
 fi
