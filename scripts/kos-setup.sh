@@ -10,7 +10,7 @@ ASSETS="$HERE"; [ -d "$HERE/../branding" ] && ASSETS="$(cd "$HERE/../branding" &
 # resolve the real target user whether launched via sudo OR pkexec (the OOBE
 # uses pkexec, which sets PKEXEC_UID instead of SUDO_USER)
 U="${SUDO_USER:-}"
-[ -z "$U" ] && [ -n "$PKEXEC_UID" ] && U="$(getent passwd "$PKEXEC_UID" | cut -d: -f1)"
+[ -z "$U" ] && [ -n "${PKEXEC_UID:-}" ] && U="$(getent passwd "$PKEXEC_UID" | cut -d: -f1)"
 [ -z "$U" ] && U="$USER"
 UH="$(getent passwd "$U" | cut -d: -f6)"
 REPO="https://raw.githubusercontent.com/KaiDevious/kos-motd-notif-sender/refs/heads/main"
@@ -50,10 +50,16 @@ grep -q 'unsetopt BEEP' /etc/zsh/zshrc 2>/dev/null || echo 'unsetopt BEEP' >> /e
 grep -q 'bell-style none' /etc/inputrc 2>/dev/null || echo 'set bell-style none' >> /etc/inputrc
 mkdir -p /etc/xdg && printf '[Bell]\nSystemBell=false\nVisibleBell=false\n' > /etc/xdg/kaccessrc
 
-# PipeWire pops/beeps in VMs; PulseAudio doesn't. Switch for every user.
-apt-get install -y pulseaudio pavucontrol >/dev/null 2>&1 || true
-systemctl --global disable pipewire.socket pipewire.service pipewire-pulse.socket pipewire-pulse.service wireplumber.service >/dev/null 2>&1 || true
-systemctl --global enable pulseaudio.socket pulseaudio.service >/dev/null 2>&1 || true
+# Preserve the existing audio stack by default. PipeWire is the modern
+# default on current KDE systems; changing global user units can break audio
+# for every account. Opt in only when a VM/device specifically needs PulseAudio.
+if [ "${KOS_USE_PULSEAUDIO:-0}" = "1" ]; then
+  apt-get install -y pulseaudio pavucontrol >/dev/null 2>&1 || true
+  systemctl --global disable pipewire.socket pipewire.service pipewire-pulse.socket pipewire-pulse.service wireplumber.service >/dev/null 2>&1 || true
+  systemctl --global enable pulseaudio.socket pulseaudio.service >/dev/null 2>&1 || true
+else
+  echo "   Preserving the current audio stack (set KOS_USE_PULSEAUDIO=1 to opt in)."
+fi
 
 say "3/8  fastfetch with the kOS logo"
 apt-get install -y fastfetch >/dev/null 2>&1 || true
@@ -640,19 +646,25 @@ alias kfetch='fastfetch'
 EOF
 fi
 
-say "Apps: Windows (Wine) + Apple file support"
-dpkg --add-architecture i386 >/dev/null 2>&1 || true
-apt-get update >/dev/null 2>&1 || true
-apt-get install -y wine wine64 >/dev/null 2>&1 || true
-apt-get install -y wine32:i386 >/dev/null 2>&1 || true
-if ! command -v winetricks >/dev/null 2>&1; then
-  apt-get install -y cabextract >/dev/null 2>&1 || true
-  wget -qO /usr/local/bin/winetricks https://raw.githubusercontent.com/Winetricks/winetricks/master/src/winetricks && chmod +x /usr/local/bin/winetricks
+say "Optional compatibility tools"
+# Wine/i386 and extra filesystem/media support are large and architecture-
+# dependent. Keep the base desktop lean; opt in explicitly when needed.
+if [ "${KOS_INSTALL_EXTRAS:-0}" = "1" ]; then
+  if [ "$(dpkg --print-architecture)" = "amd64" ]; then
+    dpkg --add-architecture i386 >/dev/null 2>&1 || true
+    apt-get update >/dev/null 2>&1 || true
+    apt-get install -y wine wine64 wine32:i386 >/dev/null 2>&1 || true
+  else
+    apt-get install -y wine >/dev/null 2>&1 || true
+  fi
+  apt-get install -y winetricks cabextract >/dev/null 2>&1 || true
+  apt-get install -y libimobiledevice-utils usbmuxd ifuse kio-extras \
+    libheif1 libheif-plugin-libde265 heif-thumbnailer \
+    ffmpeg gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly 7zip hfsprogs >/dev/null 2>&1 || true
+  apt-get install -y kimageformat-plugins >/dev/null 2>&1 || apt-get install -y kimageformatplugins >/dev/null 2>&1 || true
+else
+  echo "   Skipping Wine/i386 and extra media/filesystem packages (set KOS_INSTALL_EXTRAS=1 to opt in)."
 fi
-apt-get install -y libimobiledevice-utils usbmuxd ifuse kio-extras \
-  libheif1 libheif-plugin-libde265 heif-thumbnailer \
-  ffmpeg gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly 7zip hfsprogs >/dev/null 2>&1 || true
-apt-get install -y kimageformat-plugins >/dev/null 2>&1 || apt-get install -y kimageformatplugins >/dev/null 2>&1 || true
 
 say "Firefox: drop the Kali bookmarks, add kOS"
 # Enterprise policy: no default (Kali) bookmarks for new profiles + kOS bookmarks.
@@ -715,28 +727,40 @@ if [ -f "$APPLETS" ] && [ -n "$KW" ]; then
   chown "$U":"$(id -gn "$U" 2>/dev/null || echo "$U")" "$APPLETS" 2>/dev/null || true
 fi
 
-# Favorites actually live in the KActivities store (ResourceLink table), NOT in
-# appletsrc. Write them there directly: drop the Kali favorites, add the kOS set.
-# Stop kactivitymanagerd first (SIGKILL, no flush) so it can't overwrite us.
-apt-get install -y sqlite3 >/dev/null 2>&1 || true
-KADB="$UH/.local/share/kactivitymanagerd/resources/database"
-if command -v sqlite3 >/dev/null 2>&1 && [ -f "$KADB" ]; then
-  pkill -9 -u "$U" -x kactivitymanagerd 2>/dev/null || true; sleep 1
-  AG='org.kde.plasma.favorites.applications'
-  sqlite3 "$KADB" "DELETE FROM ResourceLink WHERE initiatingAgent='$AG';" 2>/dev/null || true
-  for r in \
-    applications:io.github.kaidevious.kOS.desktop \
-    applications:kos-website.desktop \
-    applications:kos-bugs.desktop \
-    applications:kos-docs.desktop \
-    applications:kos-github.desktop \
-    applications:org.kde.dolphin.desktop \
-    preferred://browser \
-    applications:org.kde.konsole.desktop \
-    applications:systemsettings.desktop ; do
-    sqlite3 "$KADB" "INSERT OR IGNORE INTO ResourceLink (usedActivity,initiatingAgent,targettedResource) VALUES (':global','$AG','$r');" 2>/dev/null || true
-  done
-  chown "$U":"$(id -gn "$U" 2>/dev/null || echo "$U")" "$KADB" 2>/dev/null || true
+# Favorites actually live in the KActivities store (ResourceLink table).
+# Replacing them is destructive, so preserve the user's current favorites unless
+# they explicitly request the kOS default set with KOS_RESET_FAVORITES=1.
+if [ "${KOS_RESET_FAVORITES:-0}" = "1" ]; then
+  apt-get install -y sqlite3 >/dev/null 2>&1 || true
+  KADB="$UH/.local/share/kactivitymanagerd/resources/database"
+  if command -v sqlite3 >/dev/null 2>&1 && [ -f "$KADB" ]; then
+    cp -a "$KADB" "$KADB.kos-backup.$(date +%Y%m%d%H%M%S)"
+    pkill -TERM -u "$U" -x kactivitymanagerd 2>/dev/null || true
+    sleep 2
+    if pgrep -u "$U" -x kactivitymanagerd >/dev/null 2>&1; then
+      echo "   Could not stop kactivitymanagerd cleanly; leaving favorites unchanged."
+    else
+      AG='org.kde.plasma.favorites.applications'
+      sqlite3 "$KADB" <<SQL
+BEGIN IMMEDIATE;
+DELETE FROM ResourceLink WHERE initiatingAgent='$AG';
+INSERT OR IGNORE INTO ResourceLink (usedActivity,initiatingAgent,targettedResource) VALUES
+  (':global','$AG','applications:io.github.kaidevious.kOS.desktop'),
+  (':global','$AG','applications:kos-website.desktop'),
+  (':global','$AG','applications:kos-bugs.desktop'),
+  (':global','$AG','applications:kos-docs.desktop'),
+  (':global','$AG','applications:kos-github.desktop'),
+  (':global','$AG','applications:org.kde.dolphin.desktop'),
+  (':global','$AG','preferred://browser'),
+  (':global','$AG','applications:org.kde.konsole.desktop'),
+  (':global','$AG','applications:systemsettings.desktop');
+COMMIT;
+SQL
+      chown "$U":"$(id -gn "$U" 2>/dev/null || echo "$U")" "$KADB" 2>/dev/null || true
+    fi
+  fi
+else
+  echo "   Preserving existing Plasma favorites (set KOS_RESET_FAVORITES=1 to replace them)."
 fi
 
 # rebuild the app-menu cache so the hidden Kali links + new kOS icons show
