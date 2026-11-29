@@ -115,3 +115,6 @@ Built by Kai. Based on [Kali Linux](https://www.kali.org/) and [KDE Plasma](http
 ## License
 
 The kOS code, scripts, and configs are **GPL-3.0** (see [`LICENSE`](LICENSE)). The software kOS bundles keeps its own licenses. The kOS name and logo are not covered by that license — please don't ship a modified build and call it "kOS."
+
+
+Setup now preserves the existing audio stack and user preferences by default. See [setup options](docs/setup-options.md) for explicit opt-ins such as PulseAudio, Wine/media extras, resetting Plasma favorites, or changing the login shell.
