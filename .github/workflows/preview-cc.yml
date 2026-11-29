@@ -1,0 +1,37 @@
+name: Preview Control Center UI
+
+on:
+  push:
+    paths:
+      - 'app/control-center/**'
+  workflow_dispatch: # Lets you click "Run workflow" manually anytime
+
+jobs:
+  screenshot-ui:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout kOS
+        uses: actions/checkout@v4
+
+      - name: Install GTK4, Libadwaita & Virtual Display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 xvfb scrot dbus-x11
+
+      - name: Launch Control Center & Capture Screenshot
+        run: |
+          mkdir -p screenshots
+          xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session bash -c '
+            python3 app/control-center/main.py &
+            APP_PID=$!
+            sleep 3
+            scrot screenshots/control-center-home.png
+            kill $APP_PID || true
+          '
+
+      - name: Upload UI Screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: control-center-preview
+          path: screenshots/
