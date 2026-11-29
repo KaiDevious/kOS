@@ -3,12 +3,19 @@
 # boot menu, installer, installer icon, and live desktop all say kOS.
 # Run on the build machine before `sudo eggs remaster`:
 #   sudo bash scripts/kos-eggs-branding.sh
-set -e
+set -Eeuo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "Run with sudo"; exit 1; }
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$HERE/installer"
 DST=/etc/penguins-eggs.d/branding
-U="${SUDO_USER:-$USER}"
+U="${SUDO_USER:-${USER:-root}}"
+
+# Validate the checkout before changing the system branding.
+for required in "$SRC/livecd/grub.main.cfg" "$SRC/livecd/isolinux.main.cfg" \
+  "$SRC/show.qml" "$SRC/branding.desc.tmpl" "$SRC/install-system.desktop.tmpl" \
+  "$HERE/branding/menu-icon.png"; do
+  [ -f "$required" ] || { echo "Missing required branding asset: $required" >&2; exit 1; }
+done
 
 echo "==> Boot menu (GRUB + ISOLINUX)"
 mkdir -p "$DST/livecd"
