@@ -18,9 +18,9 @@ from gi.repository import Gtk, Adw, Gdk, Gio, GLib  # noqa: E402
 
 APP_ID = "io.github.kaidevious.kOS"
 VERSION = "1.4"
-SITE = "https://github.io"
-REPO = "https://github.com"
-LATEST_URL = "https://github.ioapt/kos-latest.json"
+SITE = "https://kaidevious.github.io/kOS/"
+REPO = "https://github.com/KaiDevious/kOS"
+LATEST_URL = SITE + "apt/kos-latest.json"
 LOGO_CANDIDATES = [
     "/app/share/kos/logo.png",
     "/usr/share/kos/kos-logo.png",
