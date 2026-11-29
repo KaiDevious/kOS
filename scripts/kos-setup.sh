@@ -208,8 +208,18 @@ PROMPT='%F{cyan}%n@%m%f:%F{blue}%~%f$ '
 [ -r /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ] && source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
 [ -r /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ] && source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
 ZRC
-cp /etc/skel/.zshrc "$UH/.zshrc" 2>/dev/null && chown "$U:$U" "$UH/.zshrc"
-chsh -s "$(which zsh)" "$U" 2>/dev/null || true
+# Do not overwrite an existing user's shell configuration or change their
+# login shell without an explicit opt-in.
+if [ ! -e "$UH/.zshrc" ]; then
+  cp /etc/skel/.zshrc "$UH/.zshrc" 2>/dev/null && chown "$U:$U" "$UH/.zshrc"
+else
+  echo "   Preserving existing $UH/.zshrc."
+fi
+if [ "${KOS_SET_ZSH_DEFAULT:-0}" = "1" ]; then
+  chsh -s "$(command -v zsh)" "$U" 2>/dev/null || true
+else
+  echo "   Keeping the current login shell (set KOS_SET_ZSH_DEFAULT=1 to switch to zsh)."
+fi
 
 say "8/8  App-menu icon + icon theme"
 cp "$ASSETS/logo-dark.png" /usr/share/icons/hicolor/256x256/apps/kos.png 2>/dev/null || true
