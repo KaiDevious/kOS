@@ -58,8 +58,8 @@ case "$cmd" in
   accent)
     a="${1:-}"
     if [ "$a" = "random" ]; then
-      set -- amber slate blue green purple red
-      a="$(eval echo \${$(( RANDOM % 6 + 1 ))})"
+      accents=(amber slate blue green purple red)
+      a="${accents[RANDOM % ${#accents[@]}]}"
     fi
     rgb="$(accent_rgb "$a")"
     [ -n "$rgb" ] || { echo "usage: kos accent amber|slate|blue|green|purple|red|random"; exit 1; }
