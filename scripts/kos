@@ -25,7 +25,10 @@ case "$cmd" in
 
   theme)
     if command -v kos-theme >/dev/null 2>&1; then
-      [ -n "$1" ] && { mkdir -p "$(dirname "$STATE")"; printf '%s\n' "$1" > "$STATE" 2>/dev/null || true; }
+      if [ -n "${1:-}" ]; then
+        mkdir -p "$(dirname "$STATE")"
+        printf '%s\n' "$1" > "$STATE" 2>/dev/null || true
+      fi
       exec kos-theme "$@"
     else echo "kos: themes not installed yet — run 'sudo kos setup' first"; exit 1; fi ;;
 
@@ -58,8 +61,8 @@ case "$cmd" in
   accent)
     a="${1:-}"
     if [ "$a" = "random" ]; then
-      set -- amber slate blue green purple red
-      a="$(eval echo \${$(( RANDOM % 6 + 1 ))})"
+      accents=(amber slate blue green purple red)
+      a="${accents[RANDOM % ${#accents[@]}]}"
     fi
     rgb="$(accent_rgb "$a")"
     [ -n "$rgb" ] || { echo "usage: kos accent amber|slate|blue|green|purple|red|random"; exit 1; }
