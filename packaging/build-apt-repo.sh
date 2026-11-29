@@ -12,8 +12,9 @@
 #
 # Override the signing identity if needed:  KOS_SIGN_KEY=<keyid|email> ./build-apt-repo.sh
 # Run build-deb.sh first so the .deb is current.
-set -e
-cd "$(dirname "$0")"                 # packaging/
+set -Eeuo pipefail
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"                    # packaging/
 APT="../docs/apt"
 KEY="${KOS_SIGN_KEY:-kaidevious@users.noreply.github.com}"
 
@@ -25,9 +26,13 @@ if ! gpg --list-secret-keys "$KEY" >/dev/null 2>&1; then
   exit 1
 fi
 
+shopt -s nullglob
+deb_files=(kos-desktop_*.deb)
+[ "${#deb_files[@]}" -gt 0 ] || { echo "ERROR: no kos-desktop_*.deb found; run build-deb.sh first." >&2; exit 1; }
+LATEST_SOURCE="$(printf '%s\n' "${deb_files[@]}" | sort -V | tail -n 1)"
 mkdir -p "$APT"
 rm -f "$APT"/kos-desktop_*.deb
-cp -f "$(ls -1 kos-desktop_*.deb | sort -V | tail -1)" "$APT/"
+cp -f -- "$LATEST_SOURCE" "$APT/"
 
 # keep the shipped public keyring in sync with the signing key (binary + armored)
 gpg --export        "$KEY" > "$APT/kos-archive-keyring.gpg"
@@ -39,7 +44,7 @@ gzip -9 -kf Packages
 
 # machine-readable "latest" marker — the Control Center's update check reads this
 # (no sudo / apt update needed just to see if a newer build exists)
-LATEST_DEB="$(ls -1 kos-desktop_*.deb | sort -V | tail -1)"
+LATEST_DEB="$LATEST_SOURCE"
 LVER="$(dpkg-deb -f "$LATEST_DEB" Version)"
 LCODE="$(dpkg-deb --fsys-tarfile "$LATEST_DEB" | tar -xO ./usr/share/kos/codename 2>/dev/null | tr -d '[:space:]')"
 printf '{"version":"%s","codename":"%s"}\n' "$LVER" "$LCODE" > kos-latest.json
