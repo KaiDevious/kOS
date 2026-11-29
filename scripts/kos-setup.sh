@@ -1,7 +1,7 @@
 #!/bin/bash
 # kOS v2 setup — run from the folder that holds this script and the assets:
 #   cd ~/kos-assets && sudo bash kos-setup.sh
-set -u
+set -Eeuo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 # assets live in ../branding when run from the repo, or beside the script in the flat kit
 ASSETS="$HERE"; [ -d "$HERE/../branding" ] && ASSETS="$(cd "$HERE/../branding" && pwd)"
@@ -9,14 +9,26 @@ ASSETS="$HERE"; [ -d "$HERE/../branding" ] && ASSETS="$(cd "$HERE/../branding" &
 [ ! -f "$ASSETS/kos-ascii.txt" ] && [ -f /usr/share/kos/kos-ascii.txt ] && ASSETS=/usr/share/kos
 # resolve the real target user whether launched via sudo OR pkexec (the OOBE
 # uses pkexec, which sets PKEXEC_UID instead of SUDO_USER)
+# Resolve the desktop user without expanding unset sudo/pkexec variables.
 U="${SUDO_USER:-}"
-[ -z "$U" ] && [ -n "$PKEXEC_UID" ] && U="$(getent passwd "$PKEXEC_UID" | cut -d: -f1)"
-[ -z "$U" ] && U="$USER"
-UH="$(getent passwd "$U" | cut -d: -f6)"
-REPO="https://raw.githubusercontent.com/KaiDevious/kos-motd-notif-sender/refs/heads/main"
+TARGET_UID="${PKEXEC_UID:-${SUDO_UID:-}}"
+if [ -z "$U" ] && [ -n "$TARGET_UID" ]; then
+  U="$(getent passwd "$TARGET_UID" | cut -d: -f1)"
+fi
+U="${U:-${USER:-root}}"
+PASSWD_ENTRY="$(getent passwd "$U" || true)"
+[ -n "$PASSWD_ENTRY" ] || { echo "Cannot resolve target user '$U'." >&2; exit 1; }
+UH="$(printf '%s\n' "$PASSWD_ENTRY" | cut -d: -f6)"
+[ -n "$UH" ] && [ -d "$UH" ] || { echo "No valid home directory for '$U'." >&2; exit 1; }
 say(){ echo; echo "==> $*"; }
 
 if [ "$(id -u)" -ne 0 ]; then echo "Run with sudo: sudo bash kos-setup.sh"; exit 1; fi
+
+# Check required assets before making system-wide changes.
+for asset in kos-ascii.txt wallpaper-dark.png wallpaper-light.png login-dark.png \
+  logo-dark.png menu-icon.png splash.png; do
+  [ -f "$ASSETS/$asset" ] || { echo "Missing required kOS asset: $ASSETS/$asset" >&2; exit 1; }
+done
 
 # remove stale /usr/local/bin copies from early installs — they shadow the
 # package's /usr/bin versions in PATH (this is why 'kos version' lagged behind)
@@ -183,7 +195,7 @@ EOF4
 pkill -f /usr/local/bin/kos-notify 2>/dev/null || true
 KOS_U="$U"; KOS_UID="$(id -u "$KOS_U" 2>/dev/null || true)"
 if [ -n "$KOS_UID" ] && [ -S "/run/user/$KOS_UID/bus" ]; then
-  rm -f "/home/$KOS_U/.cache/kos-last-notify" "/home/$KOS_U/.cache/kos-notify-etag" 2>/dev/null || true
+  rm -f "$UH/.cache/kos-last-notify" "$UH/.cache/kos-notify-etag" 2>/dev/null || true
   setsid sudo -u "$KOS_U" env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$KOS_UID/bus" \
     /usr/local/bin/kos-notify.sh >/dev/null 2>&1 < /dev/null &
   disown 2>/dev/null || true
